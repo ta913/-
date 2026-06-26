@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>イベント当日スケジュール</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;background:#f5f5f5;color:#1a1a1a;}
+
+.app{width:100%;}
+.view{width:100%;display:none;}
+.view.active{display:block;}
+
+.wrap{padding:20px 16px 48px;}
+.top-title{font-size:19px;font-weight:700;color:#1a1a1a;margin-bottom:4px;}
+.top-sub{font-size:13px;color:#999;margin-bottom:24px;}
+.grp-list{display:flex;flex-direction:column;gap:12px;}
+.grp-btn{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid #e8e8e8;border-radius:16px;background:#fff;text-align:left;cursor:pointer;width:100%;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.grp-btn:active{background:#f5f5f5;}
+.grp-icon{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex-shrink:0;}
+.grp-info{flex:1;min-width:0;}
+.grp-name{font-size:16px;font-weight:700;line-height:1.3;}
+.grp-members{font-size:12px;color:#999;margin-top:3px;}
+.grp-arrow{width:20px;height:20px;flex-shrink:0;opacity:.35;}
+
+.detail-inner{padding:0 16px 64px;}
+.sticky-header{position:sticky;top:0;z-index:10;background:#f5f5f5;padding:16px 0 12px;margin-bottom:20px;border-bottom:1px solid #e8e8e8;}
+.back-btn{display:flex;align-items:center;gap:6px;padding:6px 0;background:transparent;border:none;font-size:14px;color:#666;cursor:pointer;-webkit-tap-highlight-color:transparent;margin-bottom:8px;}
+.back-arrow{width:20px;height:20px;}
+.hdr-name{font-size:20px;font-weight:700;}
+.hdr-members{font-size:12px;color:#999;margin-top:3px;}
+.swipe-hint{font-size:11px;color:#bbb;margin-top:2px;}
+
+.timeline{position:relative;padding-left:16px;}
+.timeline::before{content:'';position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:#e0e0e0;border-radius:1px;}
+.tl-item{position:relative;padding:0 0 20px 24px;}
+.tl-item:last-child{padding-bottom:0;}
+.tl-dot{position:absolute;left:-1px;top:8px;width:14px;height:14px;border-radius:50%;border:3px solid #f5f5f5;}
+.dot-all{background:#534AB7;}
+.dot-main{background:var(--grp-color);}
+.dot-prep{background:#aaa;}
+.tl-time{font-size:12px;color:#999;margin-bottom:4px;font-weight:600;}
+.tl-card{border:1px solid #e8e8e8;border-radius:12px;padding:12px 14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+.tl-card.card-all{border-left:4px solid #534AB7;}
+.tl-card.card-main{border-left:4px solid var(--grp-color);}
+.tl-card.card-prep{border-left:4px solid #aaa;}
+.tl-main{font-size:15px;color:#1a1a1a;line-height:1.5;font-weight:600;}
+.tl-note{font-size:13px;color:#777;margin-top:5px;line-height:1.55;}
+.diff-block{margin-top:10px;padding-top:10px;border-top:1px solid #f0f0f0;}
+.diff-row{display:flex;align-items:flex-start;gap:6px;margin-top:6px;font-size:13px;}
+.diff-row:first-child{margin-top:0;}
+.diff-name{font-weight:600;color:#1a1a1a;min-width:52px;flex-shrink:0;}
+.diff-text{color:#777;line-height:1.45;flex:1;}
+.diff-label{font-size:10px;padding:2px 7px;border-radius:10px;flex-shrink:0;background:#FFF3CD;color:#856404;margin-top:2px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="view active" id="topView">
+    <div class="wrap">
+      <p class="top-title">イベント当日スケジュール</p>
+      <p class="top-sub">グループを選んでください</p>
+      <div class="grp-list" id="grpList"></div>
+    </div>
+  </div>
+  <div class="view" id="detailView">
+    <div class="detail-inner">
+      <div class="sticky-header">
+        <button class="back-btn" onclick="showTop()">
+          <svg class="back-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          一覧へ戻る
+        </button>
+        <div class="hdr-name" id="dName"></div>
+        <div class="hdr-members" id="dMembers"></div>
+        <div class="swipe-hint">← 右スワイプで一覧へ戻れます</div>
+      </div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const GROUPS=[
+  {
+    id:'kashiwagi',label:'柏木',color:'#534AB7',icon:'柏',iconBg:'#EEEDFE',iconColor:'#534AB7',
+    members:[],
+    tasks:[
+      {time:'06:50',main:'集合・朝礼',type:'all'},
+      {time:'07:00',main:'ホコ天準備',note:'テントと土嚢を大体の場所まで持っていく',type:'prep'},
+      {time:'09:00',main:'オープニング',type:'all'},
+      {time:'10:00',main:'組織フォーラム',type:'main'},
+      {time:'11:00',main:'各ファンクション巡回',type:'main'},
+      {time:'12:30',main:'eスポーツ会場にて表彰式',type:'main'},
+      {time:'14:00',main:'メインフォーラム',type:'all'},
+      {time:'15:15',main:'アワード',type:'all'},
+      {time:'16:30',main:'クロージング',type:'all'},
+      {time:'18:00',main:'大懇親会',note:'メンバーで固まらず参加者やシニアに顔を見せに行こう',type:'all'},
+      {time:'20:30',main:'イベント広場片付け',type:'prep'},
+      {time:'21:00',main:'イベント広場　ゴミ収集来る',type:'prep'},
+    ]
+  },
+  {
+    id:'ichinin',label:'市日通り（総務）',color:'#185FA5',icon:'市',iconBg:'#E6F1FB',iconColor:'#185FA5',
+    members:['古舘','藤原','新里','角野','福原'],
+    tasks:[
+      {time:'06:50',main:'集合・朝礼',type:'all'},
+      {time:'07:00',main:'ホコ天準備',note:'テントと土嚢を大体の場所まで持っていく',type:'prep'},
+      {time:'08:00',main:'交通規制開始（古舘）／引き続き準備',type:'main'},
+      {time:'08:30',main:'会場準備・業者打ち合わせ',type:'main'},
+      {time:'09:00',main:'オープニング',type:'all'},
+      {time:'10:00',main:'ホコ天全体監視・かき氷補助',type:'main'},
+      {time:'14:00',main:'メインフォーラム',type:'all'},
+      {time:'15:15',main:'アワード',type:'all'},
+      {time:'15:15',main:'片付け',note:'いったん山車小屋へまとめ、16時以降イベント広場へ',type:'prep'},
+      {time:'16:30',main:'クロージング',type:'all'},
+      {time:'17:00',main:'交通規制解除',note:'できればさっさと開けたい（古舘）',type:'main'},
+      {time:'17:30',main:'大懇親会準備',type:'prep'},
+      {time:'18:00',main:'大懇親会',type:'all'},
+      {time:'20:30',main:'イベント広場片付け',type:'prep'},
+      {time:'21:00',main:'イベント広場　ゴミ収集来る',type:'prep'},
+    ]
+  },
+  {
+    id:'hataraku',label:'はたらくくるま（青少年）',color:'#0F6E56',icon:'働',iconBg:'#E1F5EE',iconColor:'#0F6E56',
+    members:['大西','橋本','橋場','馬内'],
+    tasks:[
+      {time:'06:50',main:'集合・朝礼',type:'all'},
+      {time:'07:00',main:'ホコ天準備',note:'テントと土嚢を大体の場所まで持っていく',type:'prep'},
+      {time:'08:00',main:'会場準備・業者打ち合わせ',type:'main'},
+      {time:'09:00',main:'市日通り設営補助',note:'時間に余裕があれば',type:'prep'},
+      {time:'10:00',main:'体験会',note:'各自休憩を取りながら',type:'main'},
+      {time:'14:00',main:'メインフォーラム',type:'all'},
+      {time:'15:15',main:'アワード',type:'all'},
+      {time:'15:15',main:'片付け',note:'終わり次第、市日通りの片付けへ',type:'prep'},
+      {time:'16:15',main:'市日通り片付け・大懇親会準備',type:'prep',
+        diff:[{name:'橋本',text:'アワード（16:15〜）',label:'個別'}]},
+      {time:'16:30',main:'クロージング',type:'all'},
+      {time:'18:00',main:'大懇親会',type:'all'},
+      {time:'20:30',main:'イベント広場片付け',type:'prep'},
+      {time:'21:00',main:'イベント広場　ゴミ収集来る',type:'prep'},
+    ]
+  },
+  {
+    id:'esports',label:'eスポーツ（地域）',color:'#993C1D',icon:'e',iconBg:'#FAECE7',iconColor:'#993C1D',
+    members:['岡野','黒沼','川崎','末永','日向','西村'],
+    tasks:[
+      {time:'06:50',main:'集合・朝礼',type:'all'},
+      {time:'07:00',main:'ホコ天準備',note:'テントと土嚢を大体の場所まで持っていく',type:'prep'},
+      {time:'08:00',main:'市日通り設営補助',note:'岡野のみ',type:'prep',
+        diff:[{name:'黒沼〜西村',text:'08:30〜 土風館開館・eスポーツ協会到着対応'}]},
+      {time:'09:00',main:'オープニング（岡野）／基材確認等（黒沼〜西村）',type:'main'},
+      {time:'09:30',main:'受付開始',type:'main'},
+      {time:'10:00',main:'eスポーツ例会開始',type:'main',
+        diff:[{name:'岡野',text:'12:30 eスポーツ会場にて表彰式（柏木と合流）',label:'個別'}]},
+      {time:'10:30',main:'第1部',type:'main'},
+      {time:'13:30',main:'第2部フリープレイ',note:'1台使用し協会の人との対戦コーナーあり',type:'main'},
+      {time:'14:00',main:'メインフォーラム',type:'all'},
+      {time:'15:15',main:'アワード',type:'all'},
+      {time:'15:15',main:'片付け',note:'借りた備品以外は事務局へ',type:'prep'},
+      {time:'16:00',main:'市日通り片付け・大懇親会準備',type:'prep'},
+      {time:'16:30',main:'クロージング',type:'all'},
+      {time:'18:00',main:'大懇親会',type:'all'},
+      {time:'20:30',main:'イベント広場片付け',note:'テント山形村に4つ',type:'prep',
+        diff:[{name:'岡野・黒沼',text:'片付け後、別途予定のため離脱',label:'個別'}]},
+      {time:'21:00',main:'イベント広場　ゴミ収集来る',type:'prep'},
+    ]
+  },
+];
+
+function buildTop(){
+  const list=document.getElementById('grpList');
+  const arrowSVG=`<svg class="grp-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+  GROUPS.forEach(g=>{
+    const btn=document.createElement('button');
+    btn.className='grp-btn';
+    const membersText=g.members.length?g.members.join('　'):'個別スケジュール';
+    btn.innerHTML=`
+      <div class="grp-icon" style="background:${g.iconBg};color:${g.iconColor};">${g.icon}</div>
+      <div class="grp-info">
+        <div class="grp-name" style="color:${g.color};">${g.label}</div>
+        <div class="grp-members">${membersText}</div>
+      </div>
+      ${arrowSVG}`;
+    btn.onclick=()=>showDetail(g.id);
+    list.appendChild(btn);
+  });
+}
+
+function showDetail(id){
+  const g=GROUPS.find(x=>x.id===id);
+  document.getElementById('detailView').style.setProperty('--grp-color',g.color);
+  document.getElementById('dName').textContent=g.label;
+  document.getElementById('dName').style.color=g.color;
+  const membersEl=document.getElementById('dMembers');
+  membersEl.textContent=g.members.length?'メンバー：'+g.members.join('　'):'';
+  const tl=document.getElementById('timeline');
+  tl.innerHTML='';
+  g.tasks.forEach(t=>{
+    const dotClass=t.type==='all'?'dot-all':t.type==='prep'?'dot-prep':'dot-main';
+    const cardClass=t.type==='all'?'card-all':t.type==='prep'?'card-prep':'card-main';
+    let diffHTML='';
+    if(t.diff&&t.diff.length){
+      const rows=t.diff.map(d=>`
+        <div class="diff-row">
+          <span class="diff-name">${d.name}</span>
+          <span class="diff-text">→ ${d.text}</span>
+          ${d.label?`<span class="diff-label">${d.label}</span>`:''}
+        </div>`).join('');
+      diffHTML=`<div class="diff-block">${rows}</div>`;
+    }
+    const item=document.createElement('div');
+    item.className='tl-item';
+    item.innerHTML=`
+      <div class="tl-dot ${dotClass}"></div>
+      <div class="tl-time">${t.time}</div>
+      <div class="tl-card ${cardClass}">
+        <div class="tl-main">${t.main}</div>
+        ${t.note?`<div class="tl-note">${t.note}</div>`:''}
+        ${diffHTML}
+      </div>`;
+    tl.appendChild(item);
+  });
+  document.getElementById('topView').classList.remove('active');
+  document.getElementById('detailView').classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function showTop(){
+  document.getElementById('detailView').classList.remove('active');
+  document.getElementById('topView').classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// スワイプで戻る
+let touchStartX=0,touchStartY=0;
+document.getElementById('detailView').addEventListener('touchstart',e=>{
+  touchStartX=e.touches[0].clientX;
+  touchStartY=e.touches[0].clientY;
+},{passive:true});
+document.getElementById('detailView').addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchStartX;
+  const dy=Math.abs(e.changedTouches[0].clientY-touchStartY);
+  if(dx>60&&dx>dy){showTop();}
+},{passive:true});
+
+buildTop();
+</script>
+</body>
+</html>
